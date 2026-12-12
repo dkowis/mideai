@@ -180,6 +180,51 @@ TEST(ClimateMappingTest, ModeChangeEndsThePreset) {
   EXPECT_TRUE(to_command(state, change).freeze_protection);
 }
 
+// Units stay in dry when asked for another mode with a fixed fan speed (esphome/issues#6003): leaving dry sets auto.
+TEST(ClimateMappingTest, LeavingDrySetsFanAuto) {
+  const ClimateMode modes[] = {CLIMATE_MODE_COOL, CLIMATE_MODE_HEAT, CLIMATE_MODE_HEAT_COOL, CLIMATE_MODE_FAN_ONLY};
+  for (const uint8_t dry : {MODE_DRY, MODE_SMART_DRY}) {
+    for (const bool power_on : {true, false}) {
+      State state = heating_at(22.0f);
+      state.operational_mode = dry;
+      state.power_on = power_on;
+      state.fan_speed = FAN_SPEED_LOW;
+      for (const auto mode : modes) {
+        Change change;
+        change.mode = mode;
+        SetStateCommand command = to_command(state, change);
+        EXPECT_NE(command.operational_mode, dry) << int(mode);
+        EXPECT_EQ(command.fan_speed, FAN_SPEED_AUTO) << int(dry) << " " << power_on << " " << int(mode);
+      }
+    }
+  }
+}
+
+// A fan mode in the same change still wins; dry again, or off, keeps the fan speed.
+TEST(ClimateMappingTest, LeavingDryKeepsAFanModeAskedFor) {
+  State state = heating_at(22.0f);
+  state.operational_mode = MODE_DRY;
+  state.fan_speed = FAN_SPEED_LOW;
+  Change change;
+  change.mode = CLIMATE_MODE_COOL;
+  change.fan_mode = CLIMATE_FAN_HIGH;
+  EXPECT_EQ(to_command(state, change).fan_speed, FAN_SPEED_HIGH);
+  change = Change{};
+  change.mode = CLIMATE_MODE_DRY;
+  EXPECT_EQ(to_command(state, change).fan_speed, FAN_SPEED_LOW);
+  change.mode = CLIMATE_MODE_OFF;
+  EXPECT_EQ(to_command(state, change).fan_speed, FAN_SPEED_LOW);
+}
+
+// Only leaving dry sets auto: other mode changes keep the fan speed.
+TEST(ClimateMappingTest, OtherModeChangesKeepTheFanSpeed) {
+  State state = heating_at(22.0f);
+  state.fan_speed = FAN_SPEED_LOW;
+  Change change;
+  change.mode = CLIMATE_MODE_COOL;
+  EXPECT_EQ(to_command(state, change).fan_speed, FAN_SPEED_LOW);
+}
+
 TEST(ClimateMappingTest, TargetTemperature) {
   Change change;
   change.target_temperature = 23.5f;

@@ -80,6 +80,8 @@ Preset to_preset(const State &state) {
   return preset;
 }
 
+static bool is_dry(uint8_t mode) { return mode == MODE_DRY || mode == MODE_SMART_DRY; }
+
 static uint8_t to_raw_mode(ClimateMode mode, uint8_t current) {
   switch (mode) {
     case CLIMATE_MODE_HEAT_COOL:
@@ -140,6 +142,9 @@ SetStateCommand to_command(const State &state, const Change &change) {
         command.eco = command.turbo = command.sleep = command.freeze_protection = false;
       command.power_on = true;
       command.operational_mode = mode;
+      // Units ignore a change out of dry with a fixed fan speed (esphome/issues#6003), as midea-lan's fix
+      if (is_dry(state.operational_mode) && !is_dry(mode))
+        command.fan_speed = FAN_SPEED_AUTO;
     }
   }
   if (change.target_temperature.has_value())
