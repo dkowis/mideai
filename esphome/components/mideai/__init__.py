@@ -75,12 +75,15 @@ CONFIG_SCHEMA = (
 )
 
 # Every Midea unit talks at 9600 baud, 8N1
+# The three keywords, not uart.Framing: ESPHome 2026.11 does not have Framing yet
 FINAL_VALIDATE_SCHEMA = uart.final_validate_device_schema(
     "mideai",
     baud_rate=9600,
     require_tx=True,
     require_rx=True,
-    framing=uart.Framing.F_8N1,
+    data_bits=8,
+    parity="NONE",
+    stop_bits=1,
 )
 
 
